@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pac-Man Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            color: #fff;
+            overflow: hidden;
+            padding: 20px;
+        }
+        
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            max-width: 800px;
+            width: 100%;
+        }
+        
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            padding: 15px 25px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            box-shadow: 0 0 20px rgba(0, 0, 255, 0.5);
+            border: 2px solid #4a5cff;
+        }
+        
+        .score-container, .lives-container, .level-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .score, .lives, .level {
+            font-size: 28px;
+            font-weight: bold;
+            color: #ffcc00;
+            text-shadow: 0 0 10px rgba(255, 204, 0, 0.7);
+        }
+        
+        .game-board {
+            position: relative;
+            width: 570px;
+            height: 630px;
+            background-color: #000;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 0 30px rgba(0, 0, 255, 0.7);
+            border: 3px solid #4a5cff;
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(19, 1fr);
+            grid-template-rows: repeat(21, 1fr);
+            width: 100%;
+            height: 100%;
+        }
+        
+        .cell {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .wall {
+            background-color: #1a237e;
+            border-radius: 5px;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+        }
+        
+        .dot {
+            position: relative;
+        }
+        
+        .dot::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 6px;
+            height: 6px;
+            background-color: #fff;
+            border-radius: 50%;
+            box-shadow: 0 0 5px #fff;
+        }
+        
+        .power-pellet {
+            position: relative;
+        }
+        
+        .power-pellet::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 14px;
+            height: 14px;
+            background-color: #ffcc00;
+            border-radius: 50%;
+            animation: pulse 1s infinite alternate;
+            box-shadow: 0 0 10px #ffcc00;
+        }
+        
+        @keyframes pulse {
+            from { transform: translate(-50%, -50%) scale(1); }
+            to { transform: translate(-50%, -50%) scale(1.3); }
+        }
+        
+        .pacman {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            background-color: #ffcc00;
+            border-radius: 50%;
+            z-index: 10;
+            transition: left 0.15s linear, top 0.15s linear;
+            box-shadow: 0 0 10px #ffcc00;
+        }
+        
+        .pacman::before {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 0;
+            border: 12px solid transparent;
+            border-right: 12px solid #000;
+            top: 0;
+            left: -6px;
+            transform: rotate(45deg);
+            transition: transform 0.15s;
+        }
+        
+        .pacman::after {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 0;
+            border: 12px solid transparent;
+            border-right: 12px solid #000;
+            bottom: 0;
+            left: -6px;
+            transform: rotate(-45deg);
+            transition: transform 0.15s;
+        }
+        
+        .pacman.moving::before {
+            animation: mouthTop 0.5s infinite;
+        }
+        
+        .pacman.moving::after {
+            animation: mouthBottom 0.5s infinite;
+        }
+        
+        @keyframes mouthTop {
+            0% { transform: rotate(45deg); }
+            50% { transform: rotate(0deg); }
+            100% { transform: rotate(45deg); }
+        }
+        
+        @keyframes mouthBottom {
+            0% { transform: rotate(-45deg); }
+            50% { transform: rotate(0deg); }
+            100% { transform: rotate(-45deg); }
+        }
+        
+        .ghost {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            border-radius: 50% 50% 0 0;
+            z-index: 5;
+            transition: left 0.2s linear, top 0.2s linear;
+            box-shadow: 0 0 8px currentColor;
+        }
+        
+        .ghost::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 6px;
+            background-color: inherit;
+            bottom: -3px;
+        }
+        
+        .ghost::after {
+            content: '';
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background-color: white;
+            border-radius: 50%;
+            top: 6px;
+            left: 4px;
+            box-shadow: 8px 0 0 white;
+        }
+        
+        .blinky { background-color: #ff0000; }
+        .pinky { background-color: #ffb8ff; }
+        .inky { background-color: #00ffff; }
+        .clyde { background-color: #ffb852; }
+        
+        .frightened {
+            background-color: #1a237e !important;
+            animation: frightened 0.8s infinite alternate;
+        }
+        
+        @keyframes frightened {
+            from { background-color: #1a237e; }
+            to { background-color: #4a5cff; }
+        }
+        
+        .controls {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            margin-top: 10px;
+        }
+        
+        .game-controls {
+            display: flex;
+            gap: 15px;
+        }
+        
+        .btn {
+            background: linear-gradient(to bottom, #ffcc00, #ff9900);
+            color: #000;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 0 #cc7a00, 0 6px 8px rgba(0, 0, 0, 0.4);
+        }
+        
+        .btn:hover {
+            background: linear-gradient(to bottom, #ffd84d, #ffad33);
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #cc7a00, 0 4px 6px rgba(0, 0, 0, 0.4);
+        }
+        
+        .btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #cc7a00, 0 2px 4px rgba(0, 0, 0, 0.4);
+        }
+        
+        .control-instructions {
+            margin-top: 10px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 16px;
+            border: 1px solid #4a5cff;
+        }
+        
+        .game-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.85);
+            padding: 30px 50px;
+            border-radius: 15px;
+            text-align: center;
+            z-index: 100;
+            display: none;
+            border: 3px solid #4a5cff;
+            box-shadow: 0 0 30px rgba(0, 0, 255, 0.7);
+        }
+        
+        .message-title {
+            font-size: 42px;
+            margin-bottom: 15px;
+            color: #ffcc00;
+            text-shadow: 0 0 10px rgba(255, 204, 0, 0.7);
+        }
+        
+        .message-text {
+            font-size: 22px;
+            margin-bottom: 25px;
+        }
+        
+        @media (max-width: 650px) {
+            .game-board {
+                width: 95vw;
+                height: calc(95vw * 1.1);
+            }
+            
+            .game-header {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .game-controls {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-header">
+            <div class="score-container">
+                <div>SCORE</div>
+                <div class="score">0</div>
+            </div>
+            <div class="lives-container">
+                <div>LIVES</div>
+                <div class="lives">3</div>
+            </div>
+            <div class="level-container">
+                <div>LEVEL</div>
+                <div class="level">1</div>
+            </div>
+        </div>
+        
+        <div class="game-board">
+            <div class="grid" id="maze"></div>
+            <div class="pacman" id="pacman"></div>
+            <div class="ghost blinky" id="blinky"></div>
+            <div class="ghost pinky" id="pinky"></div>
+            <div class="ghost inky" id="inky"></div>
+            <div class="ghost clyde" id="clyde"></div>
+            
+            <div class="game-message" id="gameMessage">
+                <div class="message-title" id="messageTitle">GAME OVER</div>
+                <div class="message-text" id="messageText">You scored 0 points!</div>
+                <button class="btn" id="restartBtn">PLAY AGAIN</button>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <div class="game-controls">
+                <button class="btn" id="pauseBtn">PAUSE</button>
+                <button class="btn" id="restartGameBtn">RESTART</button>
+            </div>
+            <div class="control-instructions">
+                Use <strong>W A S D</strong> or <strong>Arrow Keys</strong> to control Pac-Man | <strong>P</strong> to Pause | <strong>R</strong> to Restart
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game constants and variables
+        const CELL_SIZE = 30;
+        const GRID_SIZE = 19;
+        const ROWS = 21;
+        const PACMAN_SPEED = 150; // Milliseconds between moves
+        const GHOST_SPEED = 250; // Milliseconds between moves
+        const FRIGHTENED_TIME = 10000; // 10 seconds
+        
+        let score = 0;
+        let lives = 3;
+        let level = 1;
+        let dotsRemaining = 0;
+        let frightenedMode = false;
+        let frightenedTimer = null;
+        let gameRunning = false;
+        let gamePaused = false;
+        let lastPacmanMove = 0;
+        let lastGhostMove = 0;
+        
+        // Directions
+        const DIRECTIONS = {
+            UP: { x: 0, y: -1 },
+            DOWN: { x: 0, y: 1 },
+            LEFT: { x: -1, y: 0 },
+            RIGHT: { x: 1, y: 0 }
+        };
+        
+        // Game state
+        let pacman = {
+            x: 9,
+            y: 15,
+            direction: DIRECTIONS.RIGHT,
+            nextDirection: DIRECTIONS.RIGHT
+        };
+        
+        let ghosts = [
+            { id: 'blinky', x: 9, y: 7, direction: DIRECTIONS.LEFT, personality: 'chase' },
+            { id: 'pinky', x: 9, y: 9, direction: DIRECTIONS.UP, personality: 'ambush' },
+            { id: 'inky', x: 8, y: 9, direction: DIRECTIONS.UP, personality: 'random' },
+            { id: 'clyde', x: 10, y: 9, direction: DIRECTIONS.UP, personality: 'scatter' }
+        ];
+        
+        // Maze layout (1 = wall, 0 = path, 2 = dot, 3 = power pellet)
+        const mazeLayout = [
+            [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+            [1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1],
+            [1, 3, 1, 1, 2, 1, 1, 1, 2, 1, 2, 1, 1, 1, 2, 1, 1, 3, 1],
+            [1, 2, 1, 1, 2, 1, 1, 1, 2, 1, 2, 1, 1, 1, 2, 1, 1, 2, 1],
+            [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1],
+            [1, 2, 1, 1, 2, 1, 2, 1, 1, 1, 1, 1, 2, 1, 2, 1, 1, 2, 1],
+            [1, 2, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 2, 1],
+            [1, 1, 1, 1, 2, 1, 1, 1, 0, 1, 0, 1, 1, 1, 2, 1, 1, 1, 1],
+            [0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0],
+            [1, 1, 1, 1, 2, 1, 0, 1, 1, 0, 1, 1, 0, 1, 2, 1, 1, 1, 1],
+            [0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0],
+            [1, 1, 1, 1, 2, 1, 0, 1, 1, 1, 1, 1, 0, 1, 2, 1, 1, 1, 1],
+            [0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0],
+            [1, 1, 1, 1, 2, 1, 0, 1, 1, 1, 1, 1, 0, 1, 2, 1, 1, 1, 1],
+            [1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1],
+            [1, 2, 1, 1, 2, 1, 1, 1, 2, 1, 2, 1, 1, 1, 2, 1, 1, 2, 1],
+            [1, 3, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 3, 1],
+            [1, 1, 2, 1, 2, 1, 2, 1, 1, 1, 1, 1, 2, 1, 2, 1, 2, 1, 1],
+            [1, 2, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 2, 1],
+            [1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1],
+            [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1],
+            [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+        ];
+        
+        // DOM elements
+        const mazeElement = document.getElementById('maze');
+        const pacmanElement = document.getElementById('pacman');
+        const scoreElement = document.querySelector('.score');
+        const livesElement = document.querySelector('.lives');
+        const levelElement = document.querySelector('.level');
+        const gameMessageElement = document.getElementById('gameMessage');
+        const messageTitleElement = document.getElementById('messageTitle');
+        const messageTextElement = document.getElementById('messageText');
+        const restartBtn = document.getElementById('restartBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const restartGameBtn = document.getElementById('restartGameBtn');
+        
+        // Initialize the game
+        function initGame() {
+            createMaze();
+            updatePacmanPosition();
+            updateGhostsPosition();
+            gameRunning = true;
+            gamePaused = false;
+            pauseBtn.textContent = 'PAUSE';
+            lastPacmanMove = Date.now();
+            lastGhostMove = Date.now();
+            
+            // Start game loop
+            requestAnimationFrame(gameLoop);
+            
+            // Set up controls
+            setupControls();
+        }
+        
+        // Create the maze
+        function createMaze() {
+            mazeElement.innerHTML = '';
+            dotsRemaining = 0;
+            
+            for (let y = 0; y < ROWS; y++) {
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    
+                    switch (mazeLayout[y][x]) {
+                        case 1:
+                            cell.classList.add('wall');
+                            break;
+                        case 2:
+                            cell.classList.add('dot');
+                            dotsRemaining++;
+                            break;
+                        case 3:
+                            cell.classList.add('power-pellet');
+                            dotsRemaining++;
+                            break;
+                    }
+                    
+                    mazeElement.appendChild(cell);
+                }
+            }
+        }
+        
+        // Update Pac-Man's position and animation
+        function updatePacmanPosition() {
+            pacmanElement.style.left = `${pacman.x * CELL_SIZE + (CELL_SIZE - 24) / 2}px`;
+            pacmanElement.style.top = `${pacman.y * CELL_SIZE + (CELL_SIZE - 24) / 2}px`;
+            
+            // Rotate Pac-Man based on direction
+            let rotation = 0;
+            if (pacman.direction === DIRECTIONS.UP) rotation = -90;
+            else if (pacman.direction === DIRECTIONS.DOWN) rotation = 90;
+            else if (pacman.direction === DIRECTIONS.LEFT) rotation = 180;
+            
+            pacmanElement.style.transform = `rotate(${rotation}deg)`;
+            
+            // Add moving animation class
+            pacmanElement.classList.add('moving');
+        }
+        
+        // Update ghosts positions
+        function updateGhostsPosition() {
+            ghosts.forEach(ghost => {
+                const ghostElement = document.getElementById(ghost.id);
+                ghostElement.style.left = `${ghost.x * CELL_SIZE + (CELL_SIZE - 24) / 2}px`;
+                ghostElement.style.top = `${ghost.y * CELL_SIZE + (CELL_SIZE - 24) / 2}px`;
+                
+                // Add frightened class if in frightened mode
+                if (frightenedMode) {
+                    ghostElement.classList.add('frightened');
+                } else {
+                    ghostElement.classList.remove('frightened');
+                }
+            });
+        }
+        
+        // Move Pac-Man
+        function movePacman() {
+            const now = Date.now();
+            if (now - lastPacmanMove < PACMAN_SPEED) return;
+            lastPacmanMove = now;
+            
+            // Try to move in the next direction if possible
+            if (canMove(pacman.x, pacman.y, pacman.nextDirection)) {
+                pacman.direction = pacman.nextDirection;
+            }
+            
+            // Move in the current direction if possible
+            if (canMove(pacman.x, pacman.y, pacman.direction)) {
+                pacman.x += pacman.direction.x;
+                pacman.y += pacman.direction.y;
+                
+                // Handle wrapping around the tunnel
+                if (pacman.x < 0) pacman.x = GRID_SIZE - 1;
+                else if (pacman.x >= GRID_SIZE) pacman.x = 0;
+                
+                // Check for dots or power pellets
+                checkDotCollision();
+                
+                updatePacmanPosition();
+            }
+        }
+        
+        // Move ghosts
+        function moveGhosts() {
+            const now = Date.now();
+            if (now - lastGhostMove < GHOST_SPEED) return;
+            lastGhostMove = now;
+            
+            ghosts.forEach(ghost => {
+                // Choose direction based on personality
+                let newDirection;
+                if (frightenedMode) {
+                    // In frightened mode, ghosts move randomly
+                    newDirection = getRandomDirection(ghost);
+                } else {
+                    switch (ghost.personality) {
+                        case 'chase':
+                            newDirection = chasePacman(ghost);
+                            break;
+                        case 'ambush':
+                            newDirection = ambushPacman(ghost);
+                            break;
+                        case 'random':
+                            newDirection = getRandomDirection(ghost);
+                            break;
+                        case 'scatter':
+                            newDirection = scatter(ghost);
+                            break;
+                    }
+                }
+                
+                // If the new direction is valid, move the ghost
+                if (canMove(ghost.x, ghost.y, newDirection)) {
+                    ghost.direction = newDirection;
+                    ghost.x += ghost.direction.x;
+                    ghost.y += ghost.direction.y;
+                    
+                    // Handle wrapping around the tunnel
+                    if (ghost.x < 0) ghost.x = GRID_SIZE - 1;
+                    else if (ghost.x >= GRID_SIZE) ghost.x = 0;
+                }
+            });
+            
+            updateGhostsPosition();
+        }
+        
+        // Check if Pac-Man can move in a direction
+        function canMove(x, y, direction) {
+            const newX = x + direction.x;
+            const newY = y + direction.y;
+            
+            // Check boundaries
+            if (newX < 0 || newX >= GRID_SIZE || newY < 0 || newY >= ROWS) {
+                return false;
+            }
+            
+            // Check if the cell is a wall
+            return mazeLayout[newY][newX] !== 1;
+        }
+        
+        // Check for dot collisions
+        function checkDotCollision() {
+            const cellValue = mazeLayout[pacman.y][pacman.x];
+            
+            if (cellValue === 2) { // Regular dot
+                mazeLayout[pacman.y][pacman.x] = 0;
+                score += 10;
+                dotsRemaining--;
+                
+                // Update the visual
+                const cellIndex = pacman.y * GRID_SIZE + pacman.x;
+                mazeElement.children[cellIndex].classList.remove('dot');
+            } else if (cellValue === 3) { // Power pellet
+                mazeLayout[pacman.y][pacman.x] = 0;
+                score += 50;
+                dotsRemaining--;
+                
+                // Activate frightened mode
+                activateFrightenedMode();
+                
+                // Update the visual
+                const cellIndex = pacman.y * GRID_SIZE + pacman.x;
+                mazeElement.children[cellIndex].classList.remove('power-pellet');
+            }
+            
+            scoreElement.textContent = score;
+            
+            // Check if level is complete
+            if (dotsRemaining === 0) {
+                levelComplete();
+            }
+        }
+        
+        // Activate frightened mode
+        function activateFrightenedMode() {
+            frightenedMode = true;
+            updateGhostsPosition();
+            
+            // Clear existing timer
+            if (frightenedTimer) {
+                clearTimeout(frightenedTimer);
+            }
+            
+            // Set timer to end frightened mode
+            frightenedTimer = setTimeout(() => {
+                frightenedMode = false;
+                updateGhostsPosition();
+            }, FRIGHTENED_TIME);
+        }
+        
+        // Check for ghost collisions
+        function checkGhostCollisions() {
+            for (const ghost of ghosts) {
+                if (ghost.x === pacman.x && ghost.y === pacman.y) {
+                    if (frightenedMode) {
+                        // Pac-Man eats the ghost
+                        score += 200;
+                        scoreElement.textContent = score;
+                        
+                        // Reset ghost position
+                        ghost.x = 9;
+                        ghost.y = 7;
+                    } else {
+                        // Pac-Man loses a life
+                        loseLife();
+                    }
+                    break;
+                }
+            }
+        }
+        
+        // Lose a life
+        function loseLife() {
+            lives--;
+            livesElement.textContent = lives;
+            
+            if (lives <= 0) {
+                gameOver();
+            } else {
+                // Reset positions
+                resetPositions();
+            }
+        }
+        
+        // Reset positions after losing a life
+        function resetPositions() {
+            pacman.x = 9;
+            pacman.y = 15;
+            pacman.direction = DIRECTIONS.RIGHT;
+            pacman.nextDirection = DIRECTIONS.RIGHT;
+            
+            ghosts.forEach(ghost => {
+                ghost.x = ghost.id === 'blinky' ? 9 : (ghost.id === 'pinky' ? 9 : (ghost.id === 'inky' ? 8 : 10));
+                ghost.y = ghost.id === 'blinky' ? 7 : 9;
+                ghost.direction = ghost.id === 'blinky' ? DIRECTIONS.LEFT : DIRECTIONS.UP;
+            });
+            
+            updatePacmanPosition();
+            updateGhostsPosition();
+        }
+        
+        // Level complete
+        function levelComplete() {
+            level++;
+            levelElement.textContent = level;
+            
+            // Reset positions
+            resetPositions();
+            
+            // Increase difficulty
+            // (In a real implementation, you might change ghost speeds or maze layout)
+        }
+        
+        // Game over
+        function gameOver() {
+            gameRunning = false;
+            pacmanElement.classList.remove('moving');
+            messageTitleElement.textContent = 'GAME OVER';
+            messageTextElement.textContent = `You scored ${score} points!`;
+            gameMessageElement.style.display = 'block';
+        }
+        
+        // Toggle pause state
+        function togglePause() {
+            gamePaused = !gamePaused;
+            pauseBtn.textContent = gamePaused ? 'RESUME' : 'PAUSE';
+            
+            if (gamePaused) {
+                pacmanElement.classList.remove('moving');
+                messageTitleElement.textContent = 'GAME PAUSED';
+                messageTextElement.textContent = 'Press RESUME to continue';
+                gameMessageElement.style.display = 'block';
+            } else {
+                pacmanElement.classList.add('moving');
+                gameMessageElement.style.display = 'none';
+                lastPacmanMove = Date.now();
+                lastGhostMove = Date.now();
+            }
+        }
+        
+        // Restart the game
+        function restartGame() {
+            score = 0;
+            lives = 3;
+            level = 1;
+            frightenedMode = false;
+            
+            scoreElement.textContent = score;
+            livesElement.textContent = lives;
+            levelElement.textContent = level;
+            
+            gameMessageElement.style.display = 'none';
+            
+            resetPositions();
+            createMaze();
+            gameRunning = true;
+            gamePaused = false;
+            pauseBtn.textContent = 'PAUSE';
+            lastPacmanMove = Date.now();
+            lastGhostMove = Date.now();
+        }
+        
+        // Ghost AI functions
+        function chasePacman(ghost) {
+            // Simple chase - move towards Pac-Man
+            return getDirectionTowards(ghost, pacman);
+        }
+        
+        function ambushPacman(ghost) {
+            // Try to intercept Pac-Man by moving to where he's going
+            const targetX = pacman.x + pacman.direction.x * 4;
+            const targetY = pacman.y + pacman.direction.y * 4;
+            return getDirectionTowards(ghost, { x: targetX, y: targetY });
+        }
+        
+        function scatter(ghost) {
+            // Move to a corner
+            const corners = [
+                { x: 1, y: 1 },
+                { x: GRID_SIZE - 2, y: 1 },
+                { x: 1, y: ROWS - 2 },
+                { x: GRID_SIZE - 2, y: ROWS - 2 }
+            ];
+            
+            const target = corners[Math.floor(Math.random() * corners.length)];
+            return getDirectionTowards(ghost, target);
+        }
+        
+        function getRandomDirection(ghost) {
+            const directions = [DIRECTIONS.UP, DIRECTIONS.DOWN, DIRECTIONS.LEFT, DIRECTIONS.RIGHT];
+            const validDirections = directions.filter(dir => 
+                dir.x !== -ghost.direction.x || dir.y !== -ghost.direction.y
+            ).filter(dir => canMove(ghost.x, ghost.y, dir));
+            
+            if (validDirections.length > 0) {
+                return validDirections[Math.floor(Math.random() * validDirections.length)];
+            }
+            
+            return ghost.direction;
+        }
+        
+        function getDirectionTowards(ghost, target) {
+            const directions = [DIRECTIONS.UP, DIRECTIONS.DOWN, DIRECTIONS.LEFT, DIRECTIONS.RIGHT];
+            const validDirections = directions.filter(dir => 
+                dir.x !== -ghost.direction.x || dir.y !== -ghost.direction.y
+            ).filter(dir => canMove(ghost.x, ghost.y, dir));
+            
+            if (validDirections.length === 0) return ghost.direction;
+            
+            // Find the direction that minimizes distance to target
+            let bestDirection = validDirections[0];
+            let minDistance = Number.MAX_SAFE_INTEGER;
+            
+            for (const dir of validDirections) {
+                const newX = ghost.x + dir.x;
+                const newY = ghost.y + dir.y;
+                const distance = Math.sqrt((newX - target.x) ** 2 + (newY - target.y) ** 2);
+                
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    bestDirection = dir;
+                }
+            }
+            
+            return bestDirection;
+        }
+        
+        // Game loop
+        function gameLoop() {
+            if (!gameRunning || gamePaused) {
+                requestAnimationFrame(gameLoop);
+                return;
+            }
+            
+            movePacman();
+            moveGhosts();
+            checkGhostCollisions();
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Set up controls
+        function setupControls() {
+            // Keyboard controls (WASD and Arrow Keys)
+            document.addEventListener('keydown', (e) => {
+                if (!gameRunning || gamePaused) return;
+                
+                switch (e.key.toLowerCase()) {
+                    case 'w':
+                    case 'arrowup':
+                        pacman.nextDirection = DIRECTIONS.UP;
+                        break;
+                    case 's':
+                    case 'arrowdown':
+                        pacman.nextDirection = DIRECTIONS.DOWN;
+                        break;
+                    case 'a':
+                    case 'arrowleft':
+                        pacman.nextDirection = DIRECTIONS.LEFT;
+                        break;
+                    case 'd':
+                    case 'arrowright':
+                        pacman.nextDirection = DIRECTIONS.RIGHT;
+                        break;
+                    case 'p':
+                        togglePause();
+                        break;
+                    case 'r':
+                        restartGame();
+                        break;
+                }
+                
+                // Prevent default behavior for arrow keys to avoid scrolling
+                if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                    e.preventDefault();
+                }
+            });
+            
+            // Pause button
+            pauseBtn.addEventListener('click', togglePause);
+            
+            // Restart button
+            restartGameBtn.addEventListener('click', restartGame);
+            
+            // Restart button in game over message
+            restartBtn.addEventListener('click', restartGame);
+        }
+        
+        // Start the game
+        initGame();
+    </script>
+</body>
+</html>
